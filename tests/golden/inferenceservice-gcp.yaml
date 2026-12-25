@@ -2,40 +2,46 @@
 apiVersion: cloud.ogenki.io/v1alpha1
 kind: InferenceService
 metadata:
-  name: xplane-qwen3-8b-gcp
+  name: xplane-example-gcp
   namespace: llm
 status:
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
-    message: 'Unready resources: xplane-qwen3-8b-gcp-deployment, xplane-qwen3-8b-gcp-gcs-weights-read,
-      xplane-qwen3-8b-gcp-preload-job, and 5 more'
+    message: 'Unready resources: xplane-example-gcp-deployment, xplane-example-gcp-model,
+      xplane-example-gcp-scaledobject, and 4 more'
     reason: Creating
     status: "False"
     type: Ready
+  - lastTransitionTime: "2024-01-01T00:00:00Z"
+    message: No pod runs. A request through the gateway starts one.
+    reason: Stopped
+    status: "False"
+    type: Serving
+  modelEndpoint: https://llm.priv.gcp.ogenki.io/v1
   servedModels:
   - kind: base
-    name: xplane-qwen3-8b-gcp
-  servedModelsSummary: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
+  servedModelsSummary: xplane-example-gcp
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-cilium-netpol
+    crossplane.io/composition-resource-name: xplane-example-gcp-cilium-netpol
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
   egress:
@@ -52,38 +58,17 @@ spec:
       rules:
         dns:
         - matchPattern: '*'
-  - toCIDR:
-    - 169.254.169.254/32
-    toPorts:
-    - ports:
-      - port: "80"
-        protocol: TCP
-  - toFQDNs:
-    - matchName: storage.googleapis.com
-    - matchPattern: '*.storage.googleapis.com'
-    toPorts:
-    - ports:
-      - port: "443"
-        protocol: TCP
   endpointSelector:
     matchLabels:
       app.kubernetes.io/component: inference
-      app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-      app.kubernetes.io/name: xplane-qwen3-8b-gcp
+      app.kubernetes.io/instance: xplane-example-gcp
+      app.kubernetes.io/name: xplane-example-gcp
       app.kubernetes.io/part-of: ai
   ingress:
   - fromEndpoints:
     - matchLabels:
-        app.kubernetes.io/name: vllm-semantic-router
-    - matchLabels:
-        app.kubernetes.io/name: promptfoo
-    - matchLabels:
-        app.kubernetes.io/name: xplane-openwebui
-        io.kubernetes.pod.namespace: apps
-    - matchLabels:
-        gateway.envoyproxy.io/owning-gateway-name: ai-gateway
-        gateway.envoyproxy.io/owning-gateway-namespace: envoy-ai-gateway-system
-        io.kubernetes.pod.namespace: envoy-gateway-system
+        gateway.networking.k8s.io/gateway-name: ai-gateway
+        io.kubernetes.pod.namespace: ai-gateway
     toPorts:
     - ports:
       - port: "8000"
@@ -97,137 +82,70 @@ spec:
       - port: "8000"
         protocol: TCP
 ---
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-cilium-netpol-preload
-  labels:
-    app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
-    app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp-preload
-  namespace: llm
-  ownerReferences:
-  - apiVersion: cloud.ogenki.io/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: InferenceService
-    name: xplane-qwen3-8b-gcp
-    uid: ""
-spec:
-  egress:
-  - toEndpoints:
-    - matchLabels:
-        io.kubernetes.pod.namespace: kube-system
-        k8s-app: kube-dns
-    toPorts:
-    - ports:
-      - port: "53"
-        protocol: UDP
-      - port: "53"
-        protocol: TCP
-      rules:
-        dns:
-        - matchPattern: '*'
-  - toCIDR:
-    - 169.254.169.254/32
-    toPorts:
-    - ports:
-      - port: "80"
-        protocol: TCP
-  - toFQDNs:
-    - matchName: storage.googleapis.com
-    - matchPattern: '*.storage.googleapis.com'
-    toPorts:
-    - ports:
-      - port: "443"
-        protocol: TCP
-  - toEntities:
-    - world
-    toPorts:
-    - ports:
-      - port: "443"
-        protocol: TCP
-  endpointSelector:
-    matchLabels:
-      app.kubernetes.io/component: preload
-      app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-      app.kubernetes.io/name: xplane-qwen3-8b-gcp
-      app.kubernetes.io/part-of: ai
----
 apiVersion: apps/v1
 kind: Deployment
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-deployment
+    crossplane.io/composition-resource-name: xplane-example-gcp-deployment
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
   selector:
     matchLabels:
       app.kubernetes.io/component: inference
-      app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-      app.kubernetes.io/name: xplane-qwen3-8b-gcp
+      app.kubernetes.io/instance: xplane-example-gcp
+      app.kubernetes.io/name: xplane-example-gcp
       app.kubernetes.io/part-of: ai
   strategy:
     type: Recreate
   template:
     metadata:
-      annotations:
-        gke-gcsfuse/volumes: "true"
       labels:
         app.kubernetes.io/component: inference
-        app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-        app.kubernetes.io/name: xplane-qwen3-8b-gcp
+        app.kubernetes.io/instance: xplane-example-gcp
+        app.kubernetes.io/name: xplane-example-gcp
         app.kubernetes.io/part-of: ai
     spec:
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       containers:
       - args:
         - --model
-        - /models/main
+        - /models/base
         - --served-model-name
-        - xplane-qwen3-8b-gcp
+        - xplane-example-gcp
         - --max-model-len
-        - "8192"
+        - "32768"
         - --max-num-seqs
-        - "64"
+        - "8"
         - --gpu-memory-utilization
         - "0.92"
         env:
+        - name: HF_HUB_OFFLINE
+          value: "1"
+        - name: TRANSFORMERS_OFFLINE
+          value: "1"
         - name: HF_HOME
-          value: /models/.huggingface
-        - name: POD_NAME
-          valueFrom:
-            fieldRef:
-              fieldPath: metadata.name
-        - name: POD_NAMESPACE
-          valueFrom:
-            fieldRef:
-              fieldPath: metadata.namespace
-        - name: VLLM_LOGGING_LEVEL
-          value: INFO
-        - name: USER
-          value: vllm
+          value: /cache/huggingface
+        - name: XDG_CACHE_HOME
+          value: /cache
         - name: HOME
           value: /tmp
-        image: vllm/vllm-openai:v0.25.0
+        - name: USER
+          value: vllm
+        image: vllm/vllm-openai:v0.35.0@sha256:626d4b152473e627bf5e90e91e4e37a654e9e3701c27926e89acec55a6cc3c56
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -251,12 +169,12 @@ spec:
           timeoutSeconds: 5
         resources:
           limits:
-            cpu: "8"
-            memory: 32Gi
+            cpu: "4"
+            memory: 13Gi
             nvidia.com/gpu: "1"
           requests:
             cpu: "2"
-            memory: 16Gi
+            memory: 10Gi
             nvidia.com/gpu: "1"
         securityContext:
           allowPrivilegeEscalation: false
@@ -266,17 +184,19 @@ spec:
           readOnlyRootFilesystem: true
           runAsNonRoot: true
         startupProbe:
-          failureThreshold: 30
+          failureThreshold: 90
           httpGet:
             path: /health
             port: http
-          initialDelaySeconds: 30
+          initialDelaySeconds: 0
           periodSeconds: 10
-          timeoutSeconds: 10
+          timeoutSeconds: 5
         volumeMounts:
-        - mountPath: /models
-          name: models
-          subPath: xplane-qwen3-8b-gcp
+        - mountPath: /models/base
+          name: base
+          readOnly: true
+        - mountPath: /cache
+          name: cache
         - mountPath: /tmp
           name: tmp
         - mountPath: /dev/shm
@@ -289,19 +209,19 @@ spec:
         runAsUser: 1001
         seccompProfile:
           type: RuntimeDefault
-      serviceAccountName: xplane-qwen3-8b-gcp
+      serviceAccountName: xplane-example-gcp
       terminationGracePeriodSeconds: 60
       tolerations:
       - effect: NoSchedule
         key: nvidia.com/gpu
         operator: Exists
-      - effect: NoSchedule
-        key: node.cilium.io/agent-not-ready
-        operator: Exists
       volumes:
-      - name: models
-        persistentVolumeClaim:
-          claimName: llm-models
+      - image:
+          pullPolicy: IfNotPresent
+          reference: registry.example/xplane-models/example@sha256:0000000000000000000000000000000000000000000000000000000000000001
+        name: base
+      - emptyDir: {}
+        name: cache
       - emptyDir: {}
         name: tmp
       - emptyDir:
@@ -309,204 +229,81 @@ spec:
           sizeLimit: 8Gi
         name: shm
 ---
-apiVersion: cloud.ogenki.io/v1alpha1
-kind: GCPWorkloadIdentity
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-gcs-weights-read
+    crossplane.io/composition-resource-name: xplane-example-gcp-model
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp-gcs-read
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
-  bucketRoles:
-  - bucket: ogenki-435905-ogenki-llm-models
-    role: roles/storage.objectViewer
-  serviceAccount:
-    name: xplane-qwen3-8b-gcp
----
-apiVersion: batch/v1
-kind: Job
-metadata:
-  annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-preload-job
-  labels:
-    app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
-    app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp-preload-main
-  namespace: llm
-  ownerReferences:
-  - apiVersion: cloud.ogenki.io/v1alpha1
-    blockOwnerDeletion: true
-    controller: true
-    kind: InferenceService
-    name: xplane-qwen3-8b-gcp
-    uid: ""
-spec:
-  backoffLimit: 3
-  template:
-    metadata:
-      annotations:
-        gke-gcsfuse/volumes: "true"
-      labels:
-        app.kubernetes.io/component: preload
-        app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-        app.kubernetes.io/name: xplane-qwen3-8b-gcp
-        app.kubernetes.io/part-of: ai
-    spec:
-      containers:
-      - args:
-        - |
-          set -euo pipefail
-          DIR="/models/main"
-          MARKER="$DIR/.preload-complete"
-          WANT="Qwen/Qwen3-8B@main"
-          BASE_DONE=0
-          # `find` returns non-zero when the directory does not exist (fresh
-          # preload, never run before). Combined with `set -e -o pipefail` this
-          # would abort the script before we even reach `hf download`. Guard the
-          # call so a missing cache dir simply yields INCOMPLETE_COUNT=0.
-          if [ -d "$DIR/.cache/huggingface/download" ]; then
-            INCOMPLETE_COUNT=$(find "$DIR/.cache/huggingface/download/" -maxdepth 1 -name '*.incomplete' | wc -l)
-          else
-            INCOMPLETE_COUNT=0
-          fi
-          # `.incomplete` files trump every other signal: even a matching marker
-          # is wrong if the xet cache says a shard never finished. Earlier code
-          # baked a bad marker after a stalled download and the wrong marker
-          # would otherwise short-circuit forever — clean those up explicitly
-          # before the marker check.
-          if [ "$INCOMPLETE_COUNT" -gt 0 ]; then
-            echo "[preload] $INCOMPLETE_COUNT .incomplete file(s) in xet cache — clearing stale marker, will resume download."
-            rm -f "$MARKER"
-          elif [ -f "$MARKER" ] && [ "$(cat "$MARKER" 2>/dev/null)" = "$WANT" ]; then
-            echo "[preload] $WANT already complete (marker) — skipping base download."
-            BASE_DONE=1
-          elif [ -f "$DIR/config.json" ]; then
-            echo "[preload] $WANT files already in bucket (config.json present, no .incomplete cache) — recording marker, skipping base download."
-            printf '%s' "$WANT" > "$MARKER.tmp" && mv "$MARKER.tmp" "$MARKER" || true
-            BASE_DONE=1
-          fi
-          export PATH="/tmp/pip/bin:$PATH"
-          export PYTHONPATH="/tmp/pip"
-          pip install --quiet --target /tmp/pip --upgrade --no-cache-dir huggingface_hub
-          if [ "$BASE_DONE" -ne 1 ]; then
-            hf download Qwen/Qwen3-8B --revision main --local-dir "$DIR" --max-workers 1
-            printf '%s' "$WANT" > "$MARKER.tmp" && mv "$MARKER.tmp" "$MARKER"
-          fi
-          echo '[preload] Done.'
-        command:
-        - /bin/sh
-        - -c
-        env:
-        - name: HF_HOME
-          value: /tmp/.huggingface
-        - name: HF_HUB_DISABLE_XET
-          value: "1"
-        - name: HF_HUB_DOWNLOAD_TIMEOUT
-          value: "120"
-        image: public.ecr.aws/docker/library/python:3.12-slim
-        name: preload
-        resources:
-          limits:
-            cpu: "4"
-            memory: 8Gi
-          requests:
-            cpu: "1"
-            memory: 2Gi
-        securityContext:
-          allowPrivilegeEscalation: false
-          capabilities:
-            drop:
-            - ALL
-          readOnlyRootFilesystem: true
-          runAsNonRoot: true
-          seccompProfile:
-            type: RuntimeDefault
-        volumeMounts:
-        - mountPath: /models
-          name: models
-          subPath: xplane-qwen3-8b-gcp
-        - mountPath: /tmp
-          name: tmp
-      restartPolicy: OnFailure
-      securityContext:
-        fsGroup: 1001
-        runAsNonRoot: true
-        runAsUser: 1001
-        seccompProfile:
-          type: RuntimeDefault
-      serviceAccountName: xplane-llm-models-preload
-      volumes:
-      - name: models
-        persistentVolumeClaim:
-          claimName: llm-models
-      - emptyDir:
-          sizeLimit: 32Gi
-        name: tmp
-  ttlSecondsAfterFinished: 86400
+  custom:
+    backendRef:
+      group: ""
+      kind: Service
+      name: xplane-example-gcp
+      port: 8000
+    formats:
+    - type: Completions
+  parentRefs:
+  - group: gateway.networking.k8s.io
+    kind: Gateway
+    name: ai-gateway
+    namespace: ai-gateway
+  provider: Custom
 ---
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-scaledobject
+    crossplane.io/composition-resource-name: xplane-example-gcp-scaledobject
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
-  cooldownPeriod: 300
-  maxReplicaCount: 3
-  minReplicaCount: 1
+  cooldownPeriod: 1800
+  maxReplicaCount: 1
+  minReplicaCount: 0
   pollingInterval: 15
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
   triggers:
   - metadata:
-      activationThreshold: "0.05"
-      query: max(vllm:num_requests_running{model_name="xplane-qwen3-8b-gcp"}) / scalar(vector(64))
+      activationThreshold: "0"
+      query: sum(increase(agentgateway_requests_total{backend=~"(/?llm[:/](model:)?)(xplane-example-gcp|xplane-example-gcp-base|xplane-example-gcp-completions)([/:].*)?"}[2m]))
       serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
-      threshold: "0.7"
-    metricType: Value
+      threshold: "1000000"
     type: prometheus
   - metadata:
-      activationThreshold: "0.05"
-      query: max(vllm:kv_cache_usage_perc{model_name="xplane-qwen3-8b-gcp"})
-      serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
-      threshold: "0.6"
-    metricType: Value
-    type: prometheus
-  - metadata:
-      activationThreshold: "1"
-      query: max(vllm:num_requests_waiting{model_name="xplane-qwen3-8b-gcp"})
+      activationThreshold: "0"
+      query: sum(vllm:num_requests_running{model_name="xplane-example-gcp"}) + sum(vllm:num_requests_waiting{model_name="xplane-example-gcp"})
       serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
       threshold: "8"
     type: prometheus
@@ -515,21 +312,21 @@ apiVersion: v1
 kind: Service
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-service
+    crossplane.io/composition-resource-name: xplane-example-gcp-service
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
   ports:
@@ -539,98 +336,100 @@ spec:
     targetPort: http
   selector:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
   type: ClusterIP
 ---
 apiVersion: v1
+automountServiceAccountToken: false
 kind: ServiceAccount
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-serviceaccount
+    crossplane.io/composition-resource-name: xplane-example-gcp-serviceaccount
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMRule
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-vmrule
+    crossplane.io/composition-resource-name: xplane-example-gcp-vmrule
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
   groups:
-  - name: xplane-qwen3-8b-gcp-slo
+  - name: xplane-example-gcp-slo
     rules:
-    - alert: InferenceServiceColdStartBudgetExceeded
+    - alert: InferenceServiceNotStarting
       annotations:
-        description: p95 TTFT over 90s for the last 10m on xplane-qwen3-8b-gcp.
-        summary: Cold-start budget exceeded for xplane-qwen3-8b-gcp
-      expr: histogram_quantile(0.95, sum by (le) (rate(vllm:time_to_first_token_seconds_bucket{model_name="xplane-qwen3-8b-gcp"}[5m])))
-        > 90
-      for: 10m
+        description: A pod of xplane-example-gcp was asked for 20 minutes ago and
+          is not available.
+        summary: xplane-example-gcp has not started
+      expr: kube_deployment_status_replicas_unavailable{namespace="llm",deployment="xplane-example-gcp"}
+        > 0
+      for: 20m
       labels:
-        model: xplane-qwen3-8b-gcp
+        model: xplane-example-gcp
         severity: warning
     - alert: InferenceServiceErrorRateHigh
       annotations:
-        description: vllm:request_success_total{finished_reason="abort"} share exceeded
-          5% for 10m on xplane-qwen3-8b-gcp.
-        summary: Abort rate > 5% on xplane-qwen3-8b-gcp
-      expr: sum(rate(vllm:request_success_total{model_name="xplane-qwen3-8b-gcp",finished_reason="abort"}[10m]))
-        / sum(rate(vllm:request_success_total{model_name="xplane-qwen3-8b-gcp"}[10m]))
+        description: More than 5% of requests to xplane-example-gcp were aborted over
+          10 minutes.
+        summary: Abort rate above 5% on xplane-example-gcp
+      expr: sum(rate(vllm:request_success_total{model_name="xplane-example-gcp",finished_reason="abort"}[10m]))
+        / sum(rate(vllm:request_success_total{model_name="xplane-example-gcp"}[10m]))
         > 0.05
       for: 10m
       labels:
-        model: xplane-qwen3-8b-gcp
+        model: xplane-example-gcp
         severity: critical
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
 metadata:
   annotations:
-    crossplane.io/composition-resource-name: xplane-qwen3-8b-gcp-vmservicescrape
+    crossplane.io/composition-resource-name: xplane-example-gcp-vmservicescrape
   labels:
     app.kubernetes.io/component: inference
-    app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-    app.kubernetes.io/name: xplane-qwen3-8b-gcp
+    app.kubernetes.io/instance: xplane-example-gcp
+    app.kubernetes.io/name: xplane-example-gcp
     app.kubernetes.io/part-of: ai
-    crossplane.io/composite: xplane-qwen3-8b-gcp
-  name: xplane-qwen3-8b-gcp
+    crossplane.io/composite: xplane-example-gcp
+  name: xplane-example-gcp
   namespace: llm
   ownerReferences:
   - apiVersion: cloud.ogenki.io/v1alpha1
     blockOwnerDeletion: true
     controller: true
     kind: InferenceService
-    name: xplane-qwen3-8b-gcp
+    name: xplane-example-gcp
     uid: ""
 spec:
   endpoints:
@@ -641,6 +440,6 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/component: inference
-      app.kubernetes.io/instance: xplane-qwen3-8b-gcp
-      app.kubernetes.io/name: xplane-qwen3-8b-gcp
+      app.kubernetes.io/instance: xplane-example-gcp
+      app.kubernetes.io/name: xplane-example-gcp
       app.kubernetes.io/part-of: ai
