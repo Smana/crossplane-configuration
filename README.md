@@ -27,7 +27,7 @@ All in group `cloud.ogenki.io`.
 | `App` | Application abstraction: Deployment, Service, HTTPRoute, HPA, PDB, CiliumNetworkPolicy, optional database / cache / object storage |
 | `SQLInstance` | PostgreSQL via CloudNativePG, optional S3 barman backup and Atlas schema migrations |
 | `KVStore` | Valkey cache via the official chart |
-| `InferenceService` | Self-hosted LLM inference: vLLM, KEDA autoscaling, Envoy AI Gateway routes |
+| `InferenceService` | Self-hosted LLM inference: vLLM from a weights image, started on request, published on agentgateway |
 | `EPI` | EKS Pod Identity — an IAM role bound to a (namespace, ServiceAccount) pair |
 | `GCPWorkloadIdentity` | GKE Workload Identity — Google IAM roles bound to a (namespace, ServiceAccount) pair, no key and no annotation |
 | `AgentRun` | One gVisor-sandboxed coding-agent run: ServiceAccount, task ConfigMap, CNP, Sandbox |

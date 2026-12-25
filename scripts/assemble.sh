@@ -40,7 +40,6 @@ cp examples/app-basic.yaml examples/app-complete.yaml examples/app-cron.yaml \
    examples/app-sidecar-worker.yaml \
    examples/sqlinstance-basic.yaml examples/sqlinstance-complete.yaml \
    examples/inferenceservice-basic.yaml examples/inferenceservice-complete.yaml \
-   examples/inferenceservice-endpointpicker.yaml \
    examples/epi.yaml examples/environmentconfig.yaml build/aws/examples/
 
 # --- gcp: the GCP contract and its Compositions -------------------------------
