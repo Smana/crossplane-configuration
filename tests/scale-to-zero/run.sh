@@ -26,14 +26,10 @@ up() {
 
 objects() {
   mkdir -p build
-  if [ -e "$here/objects.yaml" ]; then
-    cp "$here/objects.yaml" build/proof.yaml
-  else
-    digest=$(docker buildx imagetools inspect busybox:1.37 --format '{{.Manifest.Digest}}')
-    sed "s#WEIGHTS_IMAGE#docker.io/library/busybox@$digest#" "$here/claim.yaml" > build/proof-claim.yaml
-    crossplane render build/proof-claim.yaml apis/inferenceservice/composition-aws.yaml functions.yaml \
-      --extra-resources examples/environmentconfig.yaml | python3 "$here/prepare.py" > build/proof.yaml
-  fi
+  digest=$(docker buildx imagetools inspect busybox:1.37 --format '{{.Manifest.Digest}}')
+  sed "s#WEIGHTS_IMAGE#docker.io/library/busybox@$digest#" "$here/claim.yaml" > build/proof-claim.yaml
+  crossplane render build/proof-claim.yaml apis/inferenceservice/composition-aws.yaml functions.yaml \
+    --extra-resources examples/environmentconfig.yaml | python3 "$here/prepare.py" > build/proof.yaml
   deploy
 }
 

@@ -1,0 +1,18 @@
+# run.sh sets the image: any small one stands in for the weights.
+apiVersion: cloud.ogenki.io/v1alpha1
+kind: InferenceService
+metadata:
+  name: xplane-proof
+  namespace: llm
+spec:
+  model:
+    image: WEIGHTS_IMAGE
+    maxNumSeqs: 8
+  scaling:
+    minReplicas: 0
+    maxReplicas: 1
+    # Below the XRD minimum (300) for fast local proof runs; patched to 300 in Step 4.
+    idleSeconds: 60
+  gateway:
+    enabled: true
+    completions: true
