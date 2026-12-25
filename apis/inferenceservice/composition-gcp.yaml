@@ -1242,10 +1242,12 @@ spec:
               # to `fiecho` — a single bash token, not a valid statement.
               _loraDownloadSnippet = ("\necho '[preload] Downloading LoRA adapters...'\nmkdir -p /models/loras\n" + "\n".join(_loraDownloadCommands) + "\n") if _loraAdapters else "\n"
 
+              # One literal with placeholders, no concatenation: function-kcl v0.12.3 and later
+              # drop the whitespace, newlines included, that starts a literal after a `+`.
               _preloadCommand = """set -euo pipefail
-          DIR="/models/""" + _modelRevision + """"
+          DIR="/models/__REVISION__"
           MARKER="$DIR/.preload-complete"
-          WANT=\"""" + _modelRepository + """@""" + _modelRevision + """\"
+          WANT="__REPOSITORY__@__REVISION__"
           BASE_DONE=0
           # `find` returns non-zero when the directory does not exist (fresh
           # preload, never run before). Combined with `set -e -o pipefail` this
@@ -1276,10 +1278,10 @@ spec:
           export PYTHONPATH="/tmp/pip"
           pip install --quiet --target /tmp/pip --upgrade --no-cache-dir huggingface_hub
           if [ "$BASE_DONE" -ne 1 ]; then
-            hf download """ + _modelRepository + """ --revision """ + _modelRevision + """ --local-dir "$DIR" --max-workers 1
+            hf download __REPOSITORY__ --revision __REVISION__ --local-dir "$DIR" --max-workers 1
             printf '%s' "$WANT" > "$MARKER.tmp" && mv "$MARKER.tmp" "$MARKER"
-          fi""" + _loraDownloadSnippet + """echo '[preload] Done.'
-          """
+          fi__LORA_DOWNLOADS__echo '[preload] Done.'
+          """.replace("__REPOSITORY__", _modelRepository).replace("__REVISION__", _modelRevision).replace("__LORA_DOWNLOADS__", _loraDownloadSnippet)
               _preloadJob = [{
                   apiVersion = "batch/v1"
                   kind = "Job"
