@@ -1030,3 +1030,20 @@ test_quantization_fp8 = lambda {
     _i = [i for i in range(len(_args)) if _args[i] == "--quantization"]
     assert _args[_i[0] + 1] == "fp8_per_tensor", "fp8 is deprecated in vLLM"
 }
+
+# ---- Test: ratio triggers compare the value itself ----
+# The KEDA default, AverageValue, divides by the replica count: a ratio that never
+# exceeds 1 then asks for 2 replicas at most.
+test_ratio_triggers_use_value = lambda {
+    _triggers = [r for r in items if r.kind == "ScaledObject"][0].spec.triggers
+    _ratios = [t for t in _triggers if "num_requests_running" in t.metadata.query or "kv_cache_usage_perc" in t.metadata.query]
+    assert len(_ratios) == 2, "expected 2 ratio triggers"
+    assert all_true([t?.metricType == "Value" for t in _ratios]), "ratio triggers must set metricType: Value"
+}
+
+# ---- Test: the serving pod holds no Secret and no API token ----
+test_serving_pod_has_no_credentials = lambda {
+    _pod = [r for r in items if r.kind == "Deployment"][0].spec.template.spec
+    assert _pod.automountServiceAccountToken == False, "the serving pod must not mount an API token"
+    assert not _pod.containers[0]?.envFrom, "the serving pod must not receive a Secret"
+}

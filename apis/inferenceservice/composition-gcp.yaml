@@ -471,13 +471,8 @@ spec:
                       }
                       spec = {
                           serviceAccountName = _name
-                          # SA carries no IAM — per ADR-0004 the serving pod reaches
-                          # weights through the EFS CSI mount (handled by the
-                          # csi_driver IAM role bound to kube-system/efs-csi-{node,
-                          # controller}-sa, not this SA). The token mount stays on
-                          # for in-cluster API calls (Downward API metadata, future
-                          # service-mesh use) and is harmless without an IAM binding.
-                          automountServiceAccountToken = True
+                          # GCP only: Cloud Storage FUSE authenticates as this pod.
+                          automountServiceAccountToken = _cloud == "gcp"
                           # HOW A GPU NODE IS ASKED FOR, which is a different mechanism on
                           # each cloud even though the pool is named the same on both.
                           # AWS selects a Karpenter NodePool; GKE selects a ComputeClass
@@ -552,8 +547,6 @@ spec:
                                   {name = "USER", value = "vllm"}
                                   {name = "HOME", value = "/tmp"}
                               ]
-                              if _envFromList:
-                                  envFrom = _envFromList
                               ports = [{containerPort = _DEFAULTS.vllm_port, name = "http", protocol = "TCP"}]
                               resources = _setResourceRequirements(oxr.spec.resources)
                               # subPath isolates this claim's slice of the shared S3
@@ -639,6 +632,7 @@ spec:
                   triggers = [
                       {
                           type = "prometheus"
+                          metricType = "Value"
                           metadata = {
                               serverAddress = _DEFAULTS.prometheus_server_address
                               # `max(...)` over replicas is hottest-replica saturation,
@@ -655,6 +649,7 @@ spec:
                       }
                       {
                           type = "prometheus"
+                          metricType = "Value"
                           metadata = {
                               serverAddress = _DEFAULTS.prometheus_server_address
                               query = "max(vllm:kv_cache_usage_perc{model_name=\"" + _name + "\"})"
