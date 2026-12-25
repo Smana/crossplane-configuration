@@ -183,7 +183,7 @@ spec:
         app.kubernetes.io/name: xplane-qwen3-8b-basic
         app.kubernetes.io/part-of: ai
     spec:
-      automountServiceAccountToken: true
+      automountServiceAccountToken: false
       containers:
       - args:
         - --model
@@ -451,12 +451,14 @@ spec:
         scalar(vector(64))
       serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
       threshold: "0.7"
+    metricType: Value
     type: prometheus
   - metadata:
       activationThreshold: "0.05"
       query: max(vllm:kv_cache_usage_perc{model_name="xplane-qwen3-8b-basic"})
       serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
       threshold: "0.6"
+    metricType: Value
     type: prometheus
   - metadata:
       activationThreshold: "1"
