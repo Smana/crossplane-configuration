@@ -1,0 +1,86 @@
+# A reduced copy of what release 1b renders, so the proof runs before 1b is written.
+apiVersion: v1
+kind: Service
+metadata: {name: xplane-proof, namespace: llm}
+spec:
+  selector: {app.kubernetes.io/name: xplane-proof}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: xplane-proof, namespace: llm}
+spec:
+  selector: {matchLabels: {app.kubernetes.io/name: xplane-proof}}
+  strategy: {type: Recreate}
+  template:
+    metadata: {labels: {app.kubernetes.io/name: xplane-proof}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1001, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: vllm
+          image: docker.io/library/python:3.13-alpine
+          command: [python3, /fake/fake_vllm.py]
+          ports: [{containerPort: 8000, name: http}]
+          readinessProbe: {httpGet: {path: /health, port: http}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts:
+            - {name: base, mountPath: /models/base, readOnly: true}
+            - {name: fake, mountPath: /fake, readOnly: true}
+      volumes:
+        - {name: base, image: {reference: "docker.io/library/busybox:1.37"}}
+        - {name: fake, configMap: {name: fake-vllm}}
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: {name: xplane-proof, namespace: llm}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: xplane-proof}
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: 15
+  cooldownPeriod: 60
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
+        query: sum(increase(agentgateway_requests_total{backend=~"(/?llm[:/](model:)?)(xplane-proof|xplane-proof-base|xplane-proof-completions)([/:].*)?"}[2m]))
+        threshold: "1000000"
+        activationThreshold: "0"
+    - type: prometheus
+      metadata:
+        serverAddress: http://vmsingle-victoria-metrics-k8s-stack.observability.svc:8428
+        query: sum(vllm:num_requests_running{model_name="xplane-proof"}) + sum(vllm:num_requests_waiting{model_name="xplane-proof"})
+        threshold: "8"
+        activationThreshold: "0"
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayModel
+metadata: {name: xplane-proof, namespace: llm}
+spec:
+  parentRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: ai-gateway, namespace: ai-gateway}]
+  provider: Custom
+  custom:
+    backendRef: {group: "", kind: Service, name: xplane-proof, port: 8000}
+    formats: [{type: Completions}]
+---
+apiVersion: agentgateway.dev/v1alpha1
+kind: AgentgatewayBackend
+metadata: {name: xplane-proof-completions, namespace: llm}
+spec:
+  ai:
+    provider:
+      custom:
+        backendRef: {group: "", kind: Service, name: xplane-proof, port: 8000}
+        formats: [{type: Completions}]
+        model: xplane-proof
+  policies: {ai: {routes: {/v1/completions: Detect}}}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: xplane-proof-completions, namespace: llm}
+spec:
+  parentRefs: [{group: gateway.networking.k8s.io, kind: Gateway, name: ai-gateway, namespace: ai-gateway}]
+  rules:
+    - matches: [{path: {type: Exact, value: /v1/completions}}]
+      backendRefs: [{group: agentgateway.dev, kind: AgentgatewayBackend, name: xplane-proof-completions}]
