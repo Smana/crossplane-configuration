@@ -205,7 +205,7 @@ spec:
         - --gpu-memory-utilization
         - "0.92"
         - --quantization
-        - fp8
+        - fp8_per_tensor
         - --enable-prefix-caching
         env:
         - name: HF_HOME

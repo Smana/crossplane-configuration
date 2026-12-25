@@ -201,9 +201,9 @@ spec:
         - --gpu-memory-utilization
         - "0.92"
         - --quantization
-        - fp8
+        - fp8_per_tensor
         - --enable-prefix-caching
-        - --cpu-offload-gb
+        - --kv-offloading-size
         - "16"
         - --enable-lora
         - --max-loras

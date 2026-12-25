@@ -54,20 +54,25 @@ _preloadLabels = _appLabels | {"app.kubernetes.io/component" = "preload"}
 
 _podSelector = {matchLabels = _appLabels}
 
+# A default applies only when the field is unset. `or` also replaces 0.
+_default = lambda value: any, fallback: any -> any {
+    fallback if value in [None, Undefined] else value
+}
+
 # Multi-use accessors. Single-use values inline at point of use.
 _modelRepository = oxr.spec.model.repository
 _modelRevision = oxr.spec.model.revision or "main"
 # CL-3 rec A
 _preloadEnabled = oxr.spec.model?.preload?.enabled or False
-_gpuCount = oxr.spec.gpu.count or 1
-_minReplicas = oxr.spec.scaling?.minReplicas or 1
-_maxReplicas = oxr.spec.scaling?.maxReplicas or 3
-_cooldownSeconds = oxr.spec.scaling?.cooldownSeconds or 300
-_pollingIntervalSeconds = oxr.spec.scaling?.pollingIntervalSeconds or 15
-_runningRatioThreshold = oxr.spec.scaling?.runningRatioThreshold or "0.7"
-_cacheUtilizationThreshold = oxr.spec.scaling?.cacheUtilizationThreshold or "0.6"
-_queueLengthThreshold = oxr.spec.scaling?.queueLengthThreshold or 8
-_maxNumSeqs = oxr.spec.model?.maxNumSeqs or 64
+_gpuCount = _default(oxr.spec.gpu.count, 1)
+_minReplicas = _default(oxr.spec.scaling?.minReplicas, 1)
+_maxReplicas = _default(oxr.spec.scaling?.maxReplicas, 3)
+_cooldownSeconds = _default(oxr.spec.scaling?.cooldownSeconds, 300)
+_pollingIntervalSeconds = _default(oxr.spec.scaling?.pollingIntervalSeconds, 15)
+_runningRatioThreshold = _default(oxr.spec.scaling?.runningRatioThreshold, "0.7")
+_cacheUtilizationThreshold = _default(oxr.spec.scaling?.cacheUtilizationThreshold, "0.6")
+_queueLengthThreshold = _default(oxr.spec.scaling?.queueLengthThreshold, 8)
+_maxNumSeqs = _default(oxr.spec.model?.maxNumSeqs, 64)
 _routeEnabled = oxr.spec.route?.enabled or False
 
 # Per ADR-0004: model weights live on a shared S3 Files POSIX filesystem,
@@ -79,7 +84,8 @@ _subPath = oxr.spec.weightsFileSystem?.subPath or _name
 # Inside the container the PVC is mounted at /models with subPath, so the
 # revision-pinned weights directory is /models/<revision>/.
 _modelLocalPath = "/models/" + _modelRevision
-_modelQuantization = oxr.spec.model.quantization or "fp16"
+# vLLM deprecated `fp8` for the explicit `fp8_per_tensor`; the claim keeps `fp8`.
+_modelQuantization = {fp8 = "fp8_per_tensor"}[oxr.spec.model.quantization] or oxr.spec.model.quantization or "fp16"
 
 _envFromList = [{
     secretRef = {name = s.name}
@@ -161,10 +167,10 @@ _setResourceRequirements = lambda resources: any -> any {
 # vLLM container args. --quantization is dropped for fp16 (vLLM auto-detects).
 # --model always points at the local S3 Files mount path — no fall-through to
 # fetching from HF at vLLM startup (preload Job is the only HF consumer).
-_baseVllmArgs = ["--model", _modelLocalPath, "--served-model-name", _name, "--max-model-len", str(oxr.spec.model.contextWindow or 4096), "--max-num-seqs", str(_maxNumSeqs), "--gpu-memory-utilization", _DEFAULTS.gpu_memory_utilization]
+_baseVllmArgs = ["--model", _modelLocalPath, "--served-model-name", _name, "--max-model-len", str(_default(oxr.spec.model.contextWindow, 4096)), "--max-num-seqs", str(_maxNumSeqs), "--gpu-memory-utilization", _DEFAULTS.gpu_memory_utilization]
 _quantArgs = ["--quantization", _modelQuantization] if _modelQuantization != "fp16" else []
 _prefixCacheArgs = ["--enable-prefix-caching"] if oxr.spec.cache?.prefixCache?.enabled else []
-_kvOffloadArgs = ["--cpu-offload-gb", str(oxr.spec.cache?.kvOffload?.sizeGB or 16)] if oxr.spec.cache?.kvOffload?.enabled else []
+_kvOffloadArgs = ["--kv-offloading-size", str(_default(oxr.spec.cache?.kvOffload?.sizeGB, 16))] if oxr.spec.cache?.kvOffload?.enabled else []
 
 # Tool-calling support: when `model.toolCallParser` is set, vLLM is started
 # with --enable-auto-tool-choice + --tool-call-parser <name>. Without these,
@@ -523,17 +529,17 @@ _deployment = {
                     volumeMounts = [{name = "models", mountPath = "/models", subPath = _subPath}, {name = "tmp", mountPath = "/tmp"}, {name = "shm", mountPath = "/dev/shm"}]
                     livenessProbe = {
                         httpGet = {path = "/health", port = "http"}
-                        initialDelaySeconds = oxr.spec.healthProbes?.liveness?.initialDelaySeconds or _DEFAULTS.liveness_initial_delay
-                        periodSeconds = oxr.spec.healthProbes?.liveness?.periodSeconds or _DEFAULTS.liveness_period
-                        timeoutSeconds = oxr.spec.healthProbes?.liveness?.timeoutSeconds or _DEFAULTS.liveness_timeout
-                        failureThreshold = oxr.spec.healthProbes?.liveness?.failureThreshold or _DEFAULTS.liveness_failure_threshold
+                        initialDelaySeconds = _default(oxr.spec.healthProbes?.liveness?.initialDelaySeconds, _DEFAULTS.liveness_initial_delay)
+                        periodSeconds = _default(oxr.spec.healthProbes?.liveness?.periodSeconds, _DEFAULTS.liveness_period)
+                        timeoutSeconds = _default(oxr.spec.healthProbes?.liveness?.timeoutSeconds, _DEFAULTS.liveness_timeout)
+                        failureThreshold = _default(oxr.spec.healthProbes?.liveness?.failureThreshold, _DEFAULTS.liveness_failure_threshold)
                     }
                     readinessProbe = {
                         httpGet = {path = "/health", port = "http"}
-                        initialDelaySeconds = oxr.spec.healthProbes?.readiness?.initialDelaySeconds or _DEFAULTS.readiness_initial_delay
-                        periodSeconds = oxr.spec.healthProbes?.readiness?.periodSeconds or _DEFAULTS.readiness_period
-                        timeoutSeconds = oxr.spec.healthProbes?.readiness?.timeoutSeconds or _DEFAULTS.readiness_timeout
-                        failureThreshold = oxr.spec.healthProbes?.readiness?.failureThreshold or _DEFAULTS.readiness_failure_threshold
+                        initialDelaySeconds = _default(oxr.spec.healthProbes?.readiness?.initialDelaySeconds, _DEFAULTS.readiness_initial_delay)
+                        periodSeconds = _default(oxr.spec.healthProbes?.readiness?.periodSeconds, _DEFAULTS.readiness_period)
+                        timeoutSeconds = _default(oxr.spec.healthProbes?.readiness?.timeoutSeconds, _DEFAULTS.readiness_timeout)
+                        failureThreshold = _default(oxr.spec.healthProbes?.readiness?.failureThreshold, _DEFAULTS.readiness_failure_threshold)
                     }
                     startupProbe = {
                         httpGet = {path = "/health", port = "http"}

@@ -100,7 +100,7 @@ test_scaledobject_prometheus_triggers = lambda {
     assert len(sos) == 1, "expected exactly 1 ScaledObject, got {}".format(len(sos))
     so = sos[0]
     assert so.apiVersion == "keda.sh/v1alpha1", "ScaledObject apiVersion must be keda.sh/v1alpha1"
-    assert so.spec.minReplicaCount == (_oxr.spec.scaling?.minReplicas or 1), "minReplicaCount mismatch"
+    assert so.spec.minReplicaCount == _oxr.spec.scaling.minReplicas, "minReplicaCount mismatch"
     assert so.spec.maxReplicaCount == (_oxr.spec.scaling?.maxReplicas or 3), "maxReplicaCount mismatch"
     assert so.spec.pollingInterval == (_oxr.spec.scaling?.pollingIntervalSeconds or 15), "pollingInterval mismatch"
     assert so.spec.cooldownPeriod == (_oxr.spec.scaling?.cooldownSeconds or 300), "cooldownPeriod mismatch"
@@ -681,8 +681,8 @@ test_served_models_shape = lambda {
 # `kcl test` from here — see .github/workflows/crossplane-modules.yml). Guarded
 # by file.exists so OCI-context renders (XRD not on disk) skip rather than fail.
 test_engine_args_denylist_lockstep = lambda {
-    _reservedEngineFlags = ["--model", "--served-model-name", "--max-model-len", "--max-num-seqs", "--gpu-memory-utilization", "--quantization", "--enable-prefix-caching", "--cpu-offload-gb", "--enable-auto-tool-choice", "--tool-call-parser", "--enable-lora", "--max-loras", "--max-lora-rank", "--lora-modules", "--port", "--host", "--load-format", "--model-loader-extra-config"]
-    _xrdPath = "../../inference-service-definition.yaml"
+    _reservedEngineFlags = ["--model", "--served-model-name", "--max-model-len", "--max-num-seqs", "--gpu-memory-utilization", "--quantization", "--enable-prefix-caching", "--cpu-offload-gb", "--kv-offloading-size", "--kv-offloading-backend", "--enable-auto-tool-choice", "--tool-call-parser", "--enable-lora", "--max-loras", "--max-lora-rank", "--lora-modules", "--port", "--host", "--load-format", "--model-loader-extra-config"]
+    _xrdPath = "../definition.yaml"
     if not file.exists(_xrdPath):
         # OCI-context render (XRD not on disk) — canonical list is still the
         # single source main.k membership is checked against below.
@@ -1007,4 +1007,26 @@ test_endpointpicker_latch_orthogonal = lambda {
     _offBody = _baseRuleBackendRefsFor(False, _name, 0, [])
     assert _onBody[0]?.kind == "InferencePool", "EPP-mode body is the InferencePool ref"
     assert "kind" not in _offBody[0], "non-EPP body is the AIServiceBackend ref (no kind) — the swap actually changes the rule body"
+}
+
+# ---- Test: a claim's zero is kept, an unset field gets the default ----
+test_default_keeps_zero = lambda {
+    assert _default(0, 1) == 0, "zero is a value, not an unset field"
+    assert _default(Undefined, 1) == 1, "an unset field takes the default"
+    assert _default(None, 1) == 1, "a null field takes the default"
+}
+
+# ---- Test: KV offload moves the KV cache, not the weights ----
+test_kv_offload_flag = lambda {
+    _args = [r for r in items if r.kind == "Deployment"][0].spec.template.spec.containers[0].args
+    assert "--cpu-offload-gb" not in _args, "--cpu-offload-gb offloads the model weights"
+    _i = [i for i in range(len(_args)) if _args[i] == "--kv-offloading-size"]
+    assert len(_i) == 1 and _args[_i[0] + 1] == "16", "expected --kv-offloading-size 16"
+}
+
+# ---- Test: a claim's fp8 renders the name vLLM still supports ----
+test_quantization_fp8 = lambda {
+    _args = [r for r in items if r.kind == "Deployment"][0].spec.template.spec.containers[0].args
+    _i = [i for i in range(len(_args)) if _args[i] == "--quantization"]
+    assert _args[_i[0] + 1] == "fp8_per_tensor", "fp8 is deprecated in vLLM"
 }

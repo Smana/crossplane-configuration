@@ -39,10 +39,10 @@ spec:
     tier: medium                   # small | medium | large
     specialty: general             # general | code | code-fim | math | guardrail | multilingual
   scaling:
-    minReplicas: 1                 # SPEC-001 default: always-warm. 0 is allowed but accepts first-request failure (no queueing layer).
+    minReplicas: 1                 # SPEC-001 default: always-warm. 0 is allowed, but nothing starts the model again: scale it by hand.
     maxReplicas: 3                 # KEDA scales 1→max on leading saturation triggers (running-ratio + KV-cache util).
   cache:
-    kvOffload: { enabled: false, sizeGB: 16 }   # vLLM --cpu-offload-gb
+    kvOffload: { enabled: false, sizeGB: 16 }   # vLLM --kv-offloading-size
     prefixCache: { enabled: false }             # vLLM --enable-prefix-caching
   loraAdapters:                                 # optional; v0.6.0+ — see "LoRA adapters" section
     - name: <client-facing-model-id>            # kebab-case, e.g. xplane-qwen-coder-sql
@@ -114,7 +114,7 @@ in `main.k`.
 | `--gpu-memory-utilization` | none — fixed at `0.92` |
 | `--quantization` | `spec.model.quantization` |
 | `--enable-prefix-caching` | `spec.cache.prefixCache.enabled` |
-| `--cpu-offload-gb` | `spec.cache.kvOffload.{enabled,sizeGB}` |
+| `--kv-offloading-size` | `spec.cache.kvOffload.{enabled,sizeGB}` |
 | `--enable-auto-tool-choice` | `spec.model.toolCallParser` |
 | `--tool-call-parser` | `spec.model.toolCallParser` |
 | `--enable-lora` | `spec.loraAdapters` |
@@ -443,7 +443,7 @@ on PR (preview tag `0.4.0-pr<N>`) and on merge to main (`0.4.0` + `latest`).
 
 - **GPU request + toleration + nodeSelector** — pods land on the `gpu-l4` Karpenter NodePool only.
 - **`Recreate` strategy** — GPUs are scarce; rolling-update surge would block scheduling.
-- **KEDA `ScaledObject` on leading saturation signals** ([SPEC-001](../../../../../../docs/specs/done/2026-Q2/0001-llm-platform-prometheus-autoscaling/spec.md)) — `minReplicas: 1` is the default (always warm). KEDA scales 1→max on `running/max-num-seqs` ratio + `kv_cache_usage_perc` + `num_requests_waiting` (waiting-queue depth, threshold 8), reacting *before* the queue forms. `minReplicas: 0` is allowed for demo cold-start showcases but accepts first-request failure (no queueing layer; client must retry).
+- **KEDA `ScaledObject` on leading saturation signals** ([SPEC-001](../../../../../../docs/specs/done/2026-Q2/0001-llm-platform-prometheus-autoscaling/spec.md)) — `minReplicas: 1` is the default (always warm). KEDA scales 1→max on `running/max-num-seqs` ratio + `kv_cache_usage_perc` + `num_requests_waiting` (waiting-queue depth, threshold 8), reacting *before* the queue forms. 0 is allowed, but nothing starts the model again: scale it by hand.
 - **Default-deny network policies are split per workload** — serving Deployment gets a tight CNP (DNS only egress); preload Job gets a broader CNP (HF/world:443, AWS API, EKS Pod Identity Agent). Each pod template carries `app.kubernetes.io/component=inference` or `=preload` so Cilium scopes the right policy.
 - **Weights via CSI mount, not S3 API** (ADR-0004) — serving pods reach weights through the shared S3 Files PV/PVC, no per-claim EPI. Preload Job uses the shared writable `xplane-llm-models-preload` EPI.
 - **CL-3 model preload Job** — composition-rendered, two-tier idempotency (marker file + `config.json` short-circuit). Default off (`model.preload.enabled: false`).

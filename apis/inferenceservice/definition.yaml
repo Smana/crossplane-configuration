@@ -67,7 +67,11 @@ spec:
                 - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--enable-prefix-caching" && !a.startsWith("--enable-prefix-caching="))'
                   message: "--enable-prefix-caching is composition-managed; use spec.cache.prefixCache.enabled"
                 - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--cpu-offload-gb" && !a.startsWith("--cpu-offload-gb="))'
-                  message: "--cpu-offload-gb is composition-managed; use spec.cache.kvOffload.{enabled,sizeGB}"
+                  message: "--cpu-offload-gb offloads the model weights, not the KV cache; use spec.cache.kvOffload.{enabled,sizeGB}"
+                - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--kv-offloading-size" && !a.startsWith("--kv-offloading-size="))'
+                  message: "--kv-offloading-size is composition-managed; use spec.cache.kvOffload.{enabled,sizeGB}"
+                - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--kv-offloading-backend" && !a.startsWith("--kv-offloading-backend="))'
+                  message: "--kv-offloading-backend is composition-managed; use spec.cache.kvOffload.{enabled,sizeGB}"
                 - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--enable-auto-tool-choice" && !a.startsWith("--enable-auto-tool-choice="))'
                   message: "--enable-auto-tool-choice is composition-managed; use spec.model.toolCallParser"
                 - rule: '!has(self.engineArgs) || self.engineArgs.all(a, a != "--tool-call-parser" && !a.startsWith("--tool-call-parser="))'
@@ -260,6 +264,9 @@ spec:
                         Production default is 1 — keeps the model warm
                         and avoids the 'no pod, no metric, no signal'
                         deadlock that plagued the prior design.
+                        0 stops the model when it is idle. Every trigger
+                        reads vLLM's own metrics, so nothing starts it
+                        again: scale the Deployment to 1 by hand.
                       minimum: 0
                       default: 1
                     maxReplicas:
