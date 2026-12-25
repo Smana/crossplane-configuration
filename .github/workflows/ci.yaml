@@ -8,15 +8,6 @@ on:
 permissions:
   contents: read
 
-# Every gate that exists today runs here. Steps are added as the tasks that
-# introduce them land, rather than written ahead of the targets they call:
-#
-#   Task 7    ->  task crds     (XRD-to-CRD release asset)
-#   Task 8    ->  scripts/check_function_pins.py
-#
-# A workflow that calls task targets which do not exist yet is red on every PR
-# from the first commit, and a permanently red CI teaches people to ignore it.
-
 jobs:
   check:
     name: Validate the APIs
@@ -52,6 +43,10 @@ jobs:
 
       - name: Example claims validate against the shipped XRDs
         run: task schema
+
+      # Fetches the host's functions.yaml over HTTPS.
+      - name: Function versions match the host
+        run: task function-pins
 
       # The extraction's central premise: inlining the KCL must not change what
       # the Composition produces. Docker is present on ubuntu-latest, so

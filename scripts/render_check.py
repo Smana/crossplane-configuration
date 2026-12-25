@@ -96,6 +96,9 @@ def main() -> int:
                   "resource(s); the status item must use function-kcl target Default", file=sys.stderr)
             failures += 1
             continue
+        # Review the diff before committing: --write accepts whatever was rendered.
+        if "--write" in sys.argv[1:]:
+            (GOLDEN / example.name).write_text(proc.stdout)
         want = (GOLDEN / example.name).read_text()
         if proc.stdout == want:
             print(f"MATCH  {example.name:<40} {(GOLDEN / example.name).stat().st_size:>6} B")

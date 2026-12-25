@@ -22,13 +22,19 @@ tasks:
       - task: check
 
   check:
-    desc: Every gate CI runs — generate-sync, kcl fmt/test, XRD schema, render equivalence, rendered-output schema
+    desc: Every gate CI runs — function-pins, generate-sync, kcl fmt/test, XRD schema, render equivalence, rendered-output schema
     cmds:
+      - task: function-pins
       - task: generate-sync
       - task: test
       - task: schema
       - task: render
       - task: validate-render
+
+  function-pins:
+    desc: Fail if functions.yaml differs from the functions the host runs
+    cmds:
+      - python3 scripts/check_function_pins.py
 
   generate:
     desc: Inline each KCL module into its composition.yaml
