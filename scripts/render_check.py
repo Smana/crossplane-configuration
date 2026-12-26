@@ -2,8 +2,7 @@
 """Render every claim example through the inlined Compositions and diff against golden.
 
 Examples are enumerated from disk rather than hardcoded, so a new example cannot
-be silently untested - which is how inferenceservice-endpointpicker.yaml went
-unrendered in cloud-native-ref's validator.
+be silently untested.
 """
 import difflib
 import pathlib

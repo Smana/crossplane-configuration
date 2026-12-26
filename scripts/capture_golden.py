@@ -26,7 +26,6 @@ EXAMPLES = {
     "epi.yaml": "epi-composition.yaml",
     "inferenceservice-basic.yaml": "inference-service-composition.yaml",
     "inferenceservice-complete.yaml": "inference-service-composition.yaml",
-    "inferenceservice-endpointpicker.yaml": "inference-service-composition.yaml",
     "kvstore-basic.yaml": "kvstore-composition.yaml",
     "kvstore-complete.yaml": "kvstore-composition.yaml",
 }

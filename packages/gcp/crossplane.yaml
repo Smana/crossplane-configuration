@@ -12,10 +12,7 @@ metadata:
         - App, with GCS buckets and bucket-scoped workload identity.
         - SQLInstance, CloudNativePG with barman backups to Cloud Storage,
           authenticated by Workload Identity rather than a service-account key.
-        - InferenceService, whose serving pods get a per-claim read-only
-          identity on the model-weights bucket -- Cloud Storage FUSE
-          authenticates as the mounting pod, not at the CSI controller as EFS
-          does on AWS.
+        - InferenceService, on GKE GPU nodes.
 spec:
   crossplane:
     version: ">=v2.0.0-0"
@@ -40,7 +37,7 @@ spec:
     # the cluster's XRD has never heard of (or, for a field with a default,
     # quietly pruned).
     - configuration: ghcr.io/smana/crossplane-configuration-core
-      version: ">=v0.9.8"
+      version: ">=v0.10.0"
     # The function dependsOn entries that used to live here are removed
     # deliberately. See Smana/cloud-native-ref#1971 and the longer note in
     # packages/core/crossplane.yaml.
